@@ -19,3 +19,15 @@ class NumberTests(unittest.TestCase):
 
     def test_idioms_are_untouched(self):
         self.assertEqual(normalize_numbers("一起走，十分重要。"), "一起走，十分重要。")
+
+    def test_spoken_digits_and_plain_numbers(self):
+        self.assertEqual(
+            normalize_numbers("三七零、七二零、一零八零，三十七，一千三百五十二。"),
+            "370、720、1080，37，1352。",
+        )
+
+    def test_counted_nouns_use_uppercase_chinese(self):
+        self.assertEqual(
+            normalize_numbers("1个、2个、3个、4个，一个，三十七个。"),
+            "壹个、贰个、叁个、肆个，壹个，叁拾柒个。",
+        )

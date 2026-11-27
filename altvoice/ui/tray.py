@@ -485,6 +485,8 @@ class MainWindow(QWidget):
         self._resize_mode = ""
         self._resize_origin = None
         self._resize_geometry = None
+        self._stable_size = None
+        self._screen_signal_connected = False
         self._result = None
         self.setWindowTitle("ALT-VoiceType")
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
@@ -655,6 +657,7 @@ class MainWindow(QWidget):
         self._min_height = self.sizeHint().height()
         self.setMinimumSize(440, self._min_height)
         self.resize(440, self._min_height)
+        self._stable_size = self.size()
 
     def set_always_on_top(self, enabled: bool) -> None:
         was_visible = self.isVisible()
@@ -691,9 +694,11 @@ class MainWindow(QWidget):
         if visible:
             self.adjustSize()
             self.resize(max(self.width(), 440), max(self.height(), self._min_height + 220))
+            self._stable_size = self.size()
             self.text_input.setFocus()
         else:
             self.adjustSize()
+            self._stable_size = self.size()
 
     def _paste_translation(self) -> None:
         text = self.text_output.toPlainText().strip()
@@ -788,14 +793,34 @@ class MainWindow(QWidget):
             self.mode_label.setText(ui_tr(f"{LANGUAGES.get(source, source)} → {LANGUAGES.get(code, code)} · 翻译"))
         self.set_status(self._tray.controller_status)
 
+    def _connect_screen_signal(self) -> None:
+        if self._screen_signal_connected:
+            return
+        handle = self.windowHandle()
+        if handle is not None:
+            handle.screenChanged.connect(self._on_screen_changed)
+            self._screen_signal_connected = True
+
+    def _on_screen_changed(self, _screen) -> None:
+        # DPI changes can make Qt re-layout the top-level window. Restore the
+        # size chosen by the user instead of accepting a monitor-derived size.
+        if self._stable_size is not None:
+            QTimer.singleShot(0, lambda: self.resize(self._stable_size))
+
+    def showEvent(self, event):  # noqa: N802 - Qt API
+        super().showEvent(event)
+        self._connect_screen_signal()
+
     def show_panel(self, activate: bool = True) -> None:
         self.refresh()
         if not self._placed:
             screen = QApplication.primaryScreen().availableGeometry()
             self.adjustSize()
+            self._stable_size = self.size()
             self.move(screen.right() - self.width() - 24, screen.top() + 80)
             self._placed = True
         self.show()
+        self._connect_screen_signal()
         if activate:
             self.raise_()
             self.activateWindow()
@@ -887,6 +912,8 @@ class MainWindow(QWidget):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):  # noqa: N802 - Qt API
+        if self._resize_mode:
+            self._stable_size = self.size()
         self._drag = None
         self._resize_mode = ""
         self._resize_origin = None
@@ -1204,6 +1231,7 @@ class TrayApp(QObject):
         if old_geometry is not None and self._main is not None:
             self._main._placed = True
             self._main.setGeometry(old_geometry)
+            self._main._stable_size = self._main.size()
         if translator_visible and self._main is not None:
             self._main._toggle_translator()
             self._main.text_input.blockSignals(True)
