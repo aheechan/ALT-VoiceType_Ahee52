@@ -661,6 +661,7 @@ class MainWindow(QWidget):
 
     def set_always_on_top(self, enabled: bool) -> None:
         was_visible = self.isVisible()
+        self._screen_signal_connected = False
         flags = self.windowFlags()
         if enabled:
             flags |= Qt.WindowType.WindowStaysOnTopHint
