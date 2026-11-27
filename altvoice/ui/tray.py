@@ -38,6 +38,7 @@ except ImportError as exc:  # pragma: no cover - depends on optional extra
 from ..hotkey.windows import HotkeyError, WindowsAltHook
 from ..health import HealthReport, check_health
 from ..pipeline import PipelineResult
+from ..numerals import normalize_numbers
 from ..single_instance import SingleInstance
 from ..i18n import current_locale, is_english, set_locale, tr
 from ..textlang import detect_language
@@ -136,7 +137,7 @@ class PreviewDialog(QDialog):
         source_label = QLabel("原文")
         layout.addWidget(source_label)
         source = QTextEdit()
-        source.setPlainText(result.raw_text)
+        source.setPlainText(normalize_numbers(result.raw_text))
         source.setReadOnly(True)
         source.setFixedHeight(60)
         layout.addWidget(source)
@@ -850,7 +851,7 @@ class MainWindow(QWidget):
 
     def show_result(self, result) -> None:
         self._result = result
-        self.source_text.set_typed(result.raw_text or result.corrected_text)
+        self.source_text.set_typed(normalize_numbers(result.raw_text or result.corrected_text))
         self.result_text.set_typed(result.output_text)
         self.refresh()
         self.show_panel(activate=False)

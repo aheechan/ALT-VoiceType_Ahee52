@@ -143,6 +143,10 @@ class VoicePipeline:
                 error = str(exc)
             translate_ms = (time.perf_counter() - translate_start) * 1000.0
 
+        # The translation model can emit Chinese numerals; normalize the final
+        # output even when the target language is not Chinese.
+        translation = normalize_numbers(translation)
+
         injected = False
         if inject:
             try:
